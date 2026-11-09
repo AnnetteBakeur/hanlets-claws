@@ -107,6 +107,7 @@ export default function HomePage({
         <span className="ab2-card-small">ANNETTE BAKEUR</span>
         <h2>{text.originalDesigns}</h2>
       </div>
+      <ArrowRight className="ab2-card-arrow" size={36} strokeWidth={1.5} />
     </button>
 
     {/* 02 — PRIX DOUX */}
@@ -117,9 +118,12 @@ export default function HomePage({
       <span className="ab2-card-number">02</span>
 
       <div className="ab2-card-content">
-        <span className="ab2-card-small">{text.selection}</span>
+        
+<span className="ab2-card-small">ANNETTE BAKEUR</span>
+
 <h2>{text.softPrices}</h2>
       </div>
+      <ArrowRight className="ab2-card-arrow" size={36} strokeWidth={1.5} />
     </button>
 
     {/* 03 — COMMANDE PERSONNALISÉE */}
@@ -133,6 +137,7 @@ export default function HomePage({
         <span className="ab2-card-small">ANNETTE BAKEUR</span>
         <h2>{text.customOrder}</h2>
       </div>
+      <ArrowRight className="ab2-card-arrow" size={36} strokeWidth={1.5} />
     </button>
 
   </div>

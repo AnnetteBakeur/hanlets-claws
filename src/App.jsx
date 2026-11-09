@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Sparkles, Upload, X, Plus, Lock, Camera, Trash2, ArrowLeft, Check, ImagePlus, Send, Package, LogOut, Edit3, Menu, ChevronRight, Search, Download, Home, Settings, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useRef, useState, Fragment } from 'react';
+import { Sparkles, Upload, X, Plus, Lock, Camera, Trash2, ArrowLeft, ArrowRight, Check, ImagePlus, Send, Package, LogOut, Edit3, Menu, ChevronRight, Search, Download, Home, Settings, Eye, EyeOff, ShoppingBag } from 'lucide-react';
 import * as db from './db';
 import HomePage from './pages/HomePage';
 import './App.css';
@@ -122,6 +122,63 @@ function Placeholder({ label, className = '' }) {
     </div>
   );
 }
+function prepareCartOrder({
+  cartItems,
+  email,
+  instagram,
+  shipping,
+  measurements,
+  existingCustomer,
+  language
+}) {
+  const items = cartItems.map((item) => ({
+    ...item,
+    quantity: item.quantity || 1
+  }));
+
+  const hasCustomItems = items.some(
+    (item) => item.type === 'custom'
+  );
+
+  const itemsSubtotal = items.reduce(
+    (total, item) =>
+      total +
+      (item.type === 'custom'
+        ? 0
+        : Number(item.designPrice ?? item.price ?? 0) *
+          item.quantity),
+    0
+  );
+
+  const deliveryCountry =
+    shipping.country === 'Autre'
+      ? shipping.otherCountry.trim()
+      : shipping.country;
+
+  const shippingFee = getShippingFee(deliveryCountry);
+
+  return {
+    type: 'cart',
+    language,
+    contact: email.trim(),
+    email: email.trim(),
+    instagram: instagram.trim(),
+    shipping: {
+      ...shipping,
+      name: `${shipping.firstName} ${shipping.lastName}`.trim(),
+      country: deliveryCountry
+    },
+    measurements,
+    existingCustomer,
+    items,
+    shippingFee,
+    itemsSubtotal,
+    totalPrice: hasCustomItems
+      ? null
+      : itemsSubtotal + shippingFee,
+    pricePending: hasCustomItems
+  };
+}
 
 // ===== APP =====
 export default function App() {
@@ -136,6 +193,7 @@ export default function App() {
   const [designs, setDesigns] = useState(DEFAULT_DESIGNS);
   const [orders, setOrders] = useState([]);
   const [user, setUser] = useState(null);
+  const [cartItems, setCartItems] = useState([]);
   const [confirmation, setConfirmation] = useState(null);
 
   const [newPassword, setNewPassword] = useState('');
@@ -352,10 +410,36 @@ useEffect(() => {
 } catch (emailError) {
   console.warn('Order email notification failed:', emailError);
 }
+
+if (o.type === 'cart') {
+  setCartItems([]);
+}
+
   setConfirmation(o);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   return true;
 }
+
+
+function addToCart(item) {
+  setCartItems((currentItems) => [
+    ...currentItems,
+    {
+      ...item,
+      
+cartId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+
+      quantity: 1,
+    },
+  ]);
+}
+
+function removeFromCart(cartId) {
+  setCartItems((currentItems) =>
+    currentItems.filter((item) => item.cartId !== cartId)
+  );
+}
+
 
   function goTo(p, d = null) {
   setSelectedDesign(d);
@@ -374,9 +458,13 @@ useEffect(() => {
 
   return (
     <div
-  className={`site-shell min-h-screen text-neutral-100 ${
+  
+className={`site-shell min-h-screen text-neutral-100 ${
   page !== 'admin' ? 'site-shell-public' : ''
-} ${page === 'order' ? 'site-shell-order' : ''}`}
+} ${page === 'order' ? 'site-shell-order' : ''} ${
+  loading ? 'site-shell-loading' : ''
+}`}
+
   style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}
 >
       <Header
@@ -386,6 +474,10 @@ useEffect(() => {
   setMenuOpen={setMenuOpen}
   language={language}
   setLanguage={setLanguage}
+  cartCount={cartItems.reduce(
+  (total, item) => total + (item.quantity || 1),
+  0
+)}
 />
       {confirmation ? (
         <ConfirmationScreen
@@ -395,7 +487,7 @@ useEffect(() => {
 />
       ) : loading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="w-8 h-8 border-2 border-neutral-800 border-t-neutral-100 rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-neutral-200 border-t-red-600 rounded-full animate-spin" />
         </div>
       ) : (
         <>
@@ -419,8 +511,41 @@ useEffect(() => {
     }
   />
 )}
-          {page === 'order' && <OrderForm design={selectedDesign} saveOrder={saveOrder} goTo={goTo} language={language}/>}
-          {page === 'custom' && <CustomOrderForm saveOrder={saveOrder} goTo={goTo} language={language}/>}
+          {page === 'order' && <OrderForm design={selectedDesign} saveOrder={saveOrder} goTo={goTo} language={language} 
+addToCart={addToCart}
+/>}
+
+{page === 'cart' && (
+  
+<CartPage
+  goTo={goTo}
+  language={language}
+  cartItems={cartItems}
+  removeFromCart={removeFromCart}
+/>
+
+)}
+
+{page === 'checkout' && (
+  <CheckoutPage
+    goTo={goTo}
+    language={language}
+    cartItems={cartItems}
+    saveOrder={saveOrder}
+  />
+)}
+
+
+          
+{page === 'custom' && (
+  <CustomOrderForm
+    saveOrder={saveOrder}
+    addToCart={addToCart}
+    goTo={goTo}
+    language={language}
+  />
+)}
+
           {page === 'admin' && <AdminPage user={user} setUser={setUser} orders={orders} setOrders={setOrders} gallery={gallery} setGallery={setGallery} designs={designs} setDesigns={setDesigns} goTo={goTo} />}
         </>
       )}
@@ -435,7 +560,8 @@ function Header({
   menuOpen,
   setMenuOpen,
   language,
-  setLanguage
+  setLanguage,
+  cartCount = 0
 }) {
   const links =
   language === 'fr'
@@ -463,8 +589,7 @@ function Header({
           onClick={() => navigate('home')}
           className="ab-header-brand"
         >
-          <span>ANNETTE</span>
-          <span>BAKEUR</span>
+          <span>annette bakeur</span>
         </button>
 
         <nav className="ab-header-nav">
@@ -497,6 +622,20 @@ function Header({
 </button>
 </div>
 
+
+<button
+  type="button"
+  className="ab-header-cart"
+  onClick={() => goTo('cart')}
+  aria-label={language === 'fr' ? 'Voir le panier' : 'View cart'}
+  title={language === 'fr' ? 'Panier' : 'Cart'}
+>
+  <ShoppingBag size={23} strokeWidth={1.7} />
+  
+<span className="ab-header-cart-count">{cartCount}</span>
+
+</button>
+
           <button
             onClick={() => setMenuOpen(!menuOpen)}
             className="ab-header-menu-button"
@@ -526,6 +665,504 @@ function Header({
     </header>
   );
 }
+
+
+
+
+function CheckoutPage({
+  goTo,
+  language,
+  cartItems,
+  saveOrder
+}) {
+
+  const isFrench = language === 'fr';
+const [email, setEmail] = useState('');
+const [instagram, setInstagram] = useState('');
+
+const [submitting, setSubmitting] = useState(false);
+
+const [shipping, setShipping] = useState({
+  firstName: '',
+  lastName: '',
+  address: '',
+  postalCode: '',
+  city: '',
+  country: 'France',
+  otherCountry: ''
+});
+const [measurements, setMeasurements] = useState({});
+const [existingCustomer, setExistingCustomer] = useState(false);
+
+function updateShipping(field, value) {
+  setShipping((previous) => ({
+    ...previous,
+    [field]: value,
+  }));
+}
+
+
+const subtotal = cartItems.reduce(
+  (total, item) =>
+    total +
+    Number(item.designPrice ?? item.price ?? 0) *
+      (item.quantity || 1),
+  0
+);
+
+const shippingFee = getShippingFee(shipping.country);
+
+const finalTotal = subtotal + shippingFee;
+
+function validateCheckout() {
+  const fr = language === 'fr';
+
+  if (cartItems.length === 0) {
+    alert(fr ? 'Votre panier est vide.' : 'Your cart is empty.');
+    return false;
+  }
+
+  if (!isValidEmail(email)) {
+    alert(fr ? 'Renseignez une adresse e-mail valide.' : 'Please enter a valid email address.');
+    return false;
+  }
+
+  const requiredFields = [
+    shipping.firstName,
+    shipping.lastName,
+    shipping.address,
+    shipping.postalCode,
+    shipping.city,
+    shipping.country
+  ];
+
+  if (requiredFields.some((value) => !value.trim())) {
+    alert(fr ? 'Complétez toutes les informations de livraison.' : 'Please complete all shipping information.');
+    return false;
+  }
+
+  if (shipping.country === 'Autre' && !shipping.otherCountry.trim()) {
+    alert(fr ? 'Précisez votre pays de livraison.' : 'Please specify your shipping country.');
+    return false;
+  }
+
+  if (!existingCustomer && !hasAllMeasurements(measurements)) {
+    alert(
+      fr
+        ? 'Ajoutez les quatre photos de vos mesures ou indiquez que vous êtes déjà cliente.'
+        : 'Please provide all four measurement photos or indicate that you are an existing customer.'
+    );
+    return false;
+  }
+
+  return true;
+}
+
+
+async function handleCheckoutSubmit() {
+  if (submitting || !validateCheckout()) {
+    return;
+  }
+
+  setSubmitting(true);
+
+  try {
+    const order = prepareCartOrder({
+      cartItems,
+      email,
+      instagram,
+      shipping,
+      measurements,
+      existingCustomer,
+      language
+    });
+
+    const success = await saveOrder(order);
+
+    if (success) {
+      // La page de confirmation est affichée par saveOrder.
+      // On vide le panier uniquement après un enregistrement réussi.
+    }
+  } catch (error) {
+    console.error('Checkout error:', error);
+
+    alert(
+      language === 'fr'
+        ? "Une erreur est survenue. Votre panier a été conservé."
+        : "An error occurred. Your cart has been preserved."
+    );
+  } finally {
+    setSubmitting(false);
+  }
+}
+
+
+
+  return (
+    <main className="ab-cart-page">
+      <div className="ab-cart-container">
+        <button
+          type="button"
+          className="ab-checkout-back"
+          onClick={() => goTo('cart')}
+        >
+          ← {isFrench ? 'RETOUR AU PANIER' : 'BACK TO CART'}
+        </button>
+
+        <span className="ab-cart-label">
+          ANNETTE BAKEUR — 05
+        </span>
+
+        <h1>
+          {isFrench
+            ? 'FINALISER MA COMMANDE'
+            : 'CHECKOUT'}
+        </h1>
+
+        <p>
+          {isFrench
+            ? 'Renseigne tes informations pour finaliser ta commande.'
+            : 'Enter your details to complete your order.'}
+        </p>
+
+<section className="ab-checkout-section">
+  <h2>
+    {isFrench ? 'VOS COORDONNÉES' : 'YOUR CONTACT DETAILS'}
+  </h2>
+
+  <label htmlFor="checkout-email">
+    EMAIL *
+  </label>
+  <input
+    id="checkout-email"
+    type="email"
+    value={email}
+    onChange={(e) => setEmail(e.target.value)}
+    placeholder="email@exemple.com"
+    required
+  />
+
+  <label htmlFor="checkout-instagram">
+    INSTAGRAM
+    <span>
+      {isFrench ? ' (facultatif)' : ' (optional)'}
+    </span>
+  </label>
+  <input
+    id="checkout-instagram"
+    type="text"
+    value={instagram}
+    onChange={(e) => setInstagram(e.target.value)}
+    placeholder="@votrepseudo"
+  />
+</section>
+
+
+<section className="ab-checkout-section">
+  <h2>
+    {isFrench
+      ? 'INFORMATIONS DE LIVRAISON'
+      : 'SHIPPING INFORMATION'}
+  </h2>
+
+  {[
+    ['firstName', isFrench ? 'PRÉNOM' : 'FIRST NAME'],
+    ['lastName', isFrench ? 'NOM' : 'LAST NAME'],
+    ['address', isFrench ? 'ADRESSE' : 'ADDRESS'],
+    ['postalCode', isFrench ? 'CODE POSTAL' : 'POSTAL CODE'],
+    ['city', isFrench ? 'VILLE' : 'CITY'],
+  ].map(([field, label]) => (
+    <Fragment key={field}>
+      <label htmlFor={`checkout-${field}`}>
+        {label} *
+      </label>
+      <input
+        id={`checkout-${field}`}
+        type="text"
+        value={shipping[field]}
+        onChange={(e) =>
+          updateShipping(field, e.target.value)
+        }
+        required
+      />
+    </Fragment>
+  ))}
+
+  <label htmlFor="checkout-country">
+    {isFrench ? 'PAYS' : 'COUNTRY'} *
+  </label>
+
+  <select
+    id="checkout-country"
+    value={shipping.country}
+    onChange={(e) =>
+      updateShipping('country', e.target.value)
+    }
+    required
+  >
+    <option value="France">France</option>
+    <option value="Belgique">Belgique</option>
+    <option value="Suisse">Suisse</option>
+    <option value="Luxembourg">Luxembourg</option>
+    <option value="Autre">Autre pays / Other country</option>
+  </select>
+
+{shipping.country === 'Autre' && (
+  <>
+    <label htmlFor="checkout-other-country">
+      {isFrench ? 'PRÉCISEZ VOTRE PAYS' : 'SPECIFY YOUR COUNTRY'} *
+    </label>
+
+    <input
+      id="checkout-other-country"
+      type="text"
+      value={shipping.otherCountry}
+      onChange={(e) =>
+        updateShipping('otherCountry', e.target.value)
+      }
+      placeholder={isFrench ? 'Nom du pays' : 'Country name'}
+      required
+    />
+  </>
+)}
+
+</section>
+
+<section className="ab-checkout-section">
+  <h2>
+    {isFrench ? 'VOS MESURES' : 'YOUR MEASUREMENTS'}
+  </h2>
+
+  <p className="ab-checkout-info">
+    {isFrench
+      ? 'Si vous commandez pour la première fois, merci de renseigner les quatre photos de vos mesures.'
+      : 'If this is your first order, please provide all four measurement photos.'}
+  </p>
+
+  <label className="ab-checkout-checkbox">
+    <input
+      type="checkbox"
+      checked={existingCustomer}
+      onChange={(e) =>
+        setExistingCustomer(e.target.checked)
+      }
+    />
+
+    <span>
+      {isFrench
+        ? 'Je suis déjà cliente et mes mesures sont déjà enregistrées.'
+        : 'I am already a customer and my measurements are on file.'}
+    </span>
+  </label>
+
+  {!existingCustomer && (
+    <MeasurementsBlock
+      measurements={measurements}
+      setMeasurements={setMeasurements}
+      language={language}
+    />
+  )}
+</section>
+
+
+<section className="ab-checkout-section ab-checkout-summary">
+  <h2>
+    {isFrench
+      ? 'RÉCAPITULATIF DE COMMANDE'
+      : 'ORDER SUMMARY'}
+  </h2>
+
+  {cartItems.map((item) => (
+    <div className="ab-checkout-summary-row" key={item.cartId}>
+      <span>
+        {item.designName ||
+          item.name ||
+          (isFrench ? 'Création personnalisée' : 'Custom design')}
+        {item.quantity > 1 ? ` × ${item.quantity}` : ''}
+      </span>
+
+     
+<strong>
+  {item.type === 'custom'
+    ? (isFrench ? 'Prix à définir' : 'Price to be confirmed')
+    : `${(
+        Number(item.designPrice ?? item.price ?? 0) *
+        (item.quantity || 1)
+      ).toFixed(2)} €`}
+</strong>
+
+    </div>
+  ))}
+
+  <div className="ab-checkout-summary-row">
+    <span>{isFrench ? 'Livraison' : 'Shipping'}</span>
+    <strong>
+      {shippingFee === 0
+        ? (isFrench ? 'Incluse' : 'Included')
+        : `${shippingFee.toFixed(2)} €`}
+    </strong>
+  </div>
+
+  <div className="ab-checkout-summary-total">
+    <span>TOTAL</span>
+    <strong>{finalTotal.toFixed(2)} €</strong>
+  </div>
+
+{cartItems.some((item) => item.type === 'custom') && (
+  <p className="ab-checkout-info">
+    {isFrench
+      ? 'Ce montant ne comprend pas les créations personnalisées, dont le prix sera confirmé après étude de votre demande.'
+      : 'This amount excludes custom designs. Their prices will be confirmed after reviewing your request.'}
+  </p>
+)}
+
+</section>
+
+
+<button
+  type="button"
+  className="ab-checkout-submit"
+  onClick={handleCheckoutSubmit}
+  disabled={submitting}
+>
+  {submitting
+    ? (isFrench ? 'ENREGISTREMENT...' : 'SUBMITTING...')
+    : cartItems.some((item) => item.type === 'custom')
+      ? (isFrench
+          ? 'ENVOYER MA DEMANDE DE DEVIS'
+          : 'SUBMIT QUOTE REQUEST')
+      : (isFrench
+          ? 'CONFIRMER MA COMMANDE'
+          : 'CONFIRM MY ORDER')}
+  <ArrowRight size={20} />
+</button>
+
+
+
+      </div>
+    </main>
+  );
+}
+
+
+
+function CartPage({ goTo, language, cartItems, removeFromCart }) {
+  const isFrench = language === 'fr';
+
+  return (
+    <main className="ab-cart-page">
+      <div className="ab-cart-container">
+        <span className="ab-cart-label">
+          ANNETTE BAKEUR — 04
+        </span>
+
+        <h1>{isFrench ? 'MON PANIER' : 'MY CART'}</h1>
+
+
+{cartItems.length === 0 ? (
+
+        <div className="ab-cart-empty">
+          <ShoppingBag size={42} strokeWidth={1.3} />
+
+          <p>
+            {isFrench
+              ? 'Ton panier est vide pour le moment.'
+              : 'Your cart is empty for now.'}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => goTo('designs')}
+          >
+            {isFrench
+              ? 'DÉCOUVRIR LES DESIGNS'
+              : 'EXPLORE DESIGNS'}
+            <ArrowRight size={19} />
+          </button>
+        </div>
+
+) : (
+  <div className="ab-cart-items">
+    {cartItems.map((item) => (
+      
+<div
+  key={item.cartId}
+  className={`ab-cart-item ${item.type === 'custom' ? 'ab-cart-item-custom' : ''}`}
+>
+
+
+{item.image && (
+  <img
+    src={item.image}
+    alt={item.designName || 'Design'}
+    className="ab-cart-item-image"
+  />
+)}
+
+        <div>
+          <h2>{item.designName || item.name || 'Création personnalisée'}</h2>
+          <p>
+            {item.shape || 'Forme à préciser'}
+          </p>
+
+        </div>
+        
+
+        
+<strong>
+  {item.type === 'custom'
+    ? (language === 'fr'
+        ? 'Prix à définir'
+        : 'Price to be confirmed')
+    : `${Number(item.designPrice ?? item.price ?? 0).toFixed(2)} €`}
+</strong>
+
+
+<button
+  type="button"
+  className="ab-cart-remove"
+  onClick={() => removeFromCart(item.cartId)}
+  aria-label={language === 'fr' ? 'Supprimer cet article' : 'Remove this item'}
+>
+  <Trash2 size={18} strokeWidth={1.6} />
+  <span>
+    {language === 'fr' ? 'Supprimer' : 'Remove'}
+  </span>
+</button>
+
+      </div>
+    ))}
+
+<button
+  type="button"
+  className="ab-cart-continue"
+  onClick={() => goTo('designs')}
+>
+  <ArrowLeft size={18} />
+  {language === 'fr'
+    ? 'CONTINUER MES ACHATS'
+    : 'CONTINUE SHOPPING'}
+</button>
+
+<button
+  type="button"
+  className="ab-cart-checkout-button"
+  onClick={() => goTo('checkout')}
+>
+  {language === 'fr'
+    ? 'FINALISER MA COMMANDE'
+    : 'CHECKOUT'}
+  <ArrowRight size={20} />
+</button>
+
+  </div>
+)}
+
+      </div>
+    </main>
+  );
+}
+
 
 function BackButton({ onClick, label = "Retour à l'accueil", icon = 'home' }) {
   return (
@@ -580,7 +1217,29 @@ function DesignsPage({
       : designs.filter(
           d => (d.category || 'original') === category
         );
-  const sorted = [...filteredDesigns].sort((a, b) => sort === 'price-asc' ? a.price - b.price : sort === 'price-desc' ? b.price - a.price : 0);
+  
+const sorted = [...filteredDesigns].sort((a, b) => {
+  if (sort === 'price-asc') {
+    return Number(a.price) - Number(b.price);
+  }
+
+  if (sort === 'price-desc') {
+    return Number(b.price) - Number(a.price);
+  }
+
+  // Les plus récents en premier
+  const aDate = Number(a.createdAt) || 0;
+  const bDate = Number(b.createdAt) || 0;
+
+  if (aDate && bDate && aDate !== bDate) {
+    return bDate - aDate;
+  }
+
+  // Pour les anciens designs sans date :
+  // les derniers ajoutés au catalogue apparaissent d'abord
+  return designs.indexOf(b) - designs.indexOf(a);
+});
+
   return (
     <div className="ab-designs-page max-w-7xl mx-auto px-5 lg:px-10 py-10 lg:py-16">
       <BackButton
@@ -674,6 +1333,7 @@ function DesignsPage({
 function OrderForm({
   design,
   saveOrder,
+  addToCart,
   goTo,
   language = 'fr'
 }) {
@@ -788,6 +1448,39 @@ const orderTotal =
   (simpleSet ? 10 : 0) +
   shippingFee;
 
+
+function addCurrentDesignToCart() {
+  if (!shape) {
+    return alert(text.missingShape);
+  }
+
+  if (simpleSet && !simpleSetColor.trim()) {
+    return alert(text.missingSimpleColor);
+  }
+
+  if (simpleSet && !simpleSetStyle) {
+    return alert(text.missingSimpleStyle);
+  }
+
+  addToCart({
+    type: 'design',
+    designId: design.id,
+    designName: design.name,
+    designPrice: Number(design.price) + (simpleSet ? 10 : 0),
+    image: design.image,
+    shape,
+    modifications: modifications.trim(),
+    simpleSet,
+    simpleSetColor: simpleSet ? simpleSetColor.trim() : '',
+    simpleSetStyle: simpleSet ? simpleSetStyle : '',
+    measurements,
+    existingCustomer
+  });
+
+  goTo('cart');
+}
+
+
   async function submit() {
     if (!isValidEmail(email)) {
   return alert(text.invalidEmail);
@@ -854,7 +1547,9 @@ shape,
 </h1>
             <p className="ab-order-desc text-neutral-400 text-sm mb-2">{design.desc}</p>
             <p className="ab-order-price text-xl text-neutral-50 font-medium">
-  {orderTotal} €
+  
+{Number(design.price) + (simpleSet ? 10 : 0)} €
+
 
   {simpleSet && (
     <span className="ab-order-price-extra">
@@ -862,11 +1557,6 @@ shape,
     </span>
   )}
 
-  {shippingFee > 0 && (
-    <span className="ab-order-price-extra">
-      {' '}{text.internationalPrice}
-    </span>
-  )}
 </p>
           </div>
         </div>
@@ -875,7 +1565,7 @@ shape,
         <div className="ab-order-side-top">
         <Section
   title={text.contact}
-  className="ab-order-contact"
+  className="ab-order-contact ab-cart-checkout-only"
 >
   <p className="text-neutral-500 text-sm mb-3">
     {text.contactInfo}
@@ -905,7 +1595,7 @@ shape,
 
 <Section
   title={text.shipping}
-  className="ab-order-shipping"
+  className="ab-order-shipping ab-cart-checkout-only"
 >
   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
@@ -1026,7 +1716,7 @@ shape,
 <Section
   title={text.measurements}
   language={language}
-  className="ab-order-measurements"
+  className="ab-order-measurements ab-cart-checkout-only"
 >
   <p className="text-neutral-500 text-sm mb-4">
     {text.measurementsInfo}
@@ -1055,16 +1745,19 @@ shape,
     />
   )}
 </Section>
-        <button onClick={submit} disabled={submitting} className="ab-custom-submit w-full px-6 py-4 bg-neutral-50 text-neutral-950 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors rounded-full flex items-center justify-center gap-2 text-sm tracking-wide font-medium">
-          {submitting ? (
-  text.submitting
-) : (
-  <>
-    {text.submit}
-    <Send className="w-4 h-4" />
-  </>
-)}
-        </button>
+
+
+<button
+  type="button"
+  onClick={addCurrentDesignToCart}
+  className="ab-add-to-cart"
+>
+  <ShoppingBag size={20} strokeWidth={1.7} />
+  {language === 'fr'
+    ? 'AJOUTER AU PANIER'
+    : 'ADD TO CART'}
+</button>
+
       </div>
     </div>
   );
@@ -1072,6 +1765,7 @@ shape,
 
 function CustomOrderForm({
   saveOrder,
+  addToCart,
   goTo,
   language = 'fr'
 }) {
@@ -1240,6 +1934,41 @@ const [simpleSetStyle, setSimpleSetStyle] = useState('');
     setInspirations([...inspirations, ...compressed]);
     if (inspRef.current) inspRef.current.value = '';
   }
+
+function addCustomToCart() {
+  if (!shape) {
+    return alert(text.missingShape);
+  }
+
+  if (simpleSet && !simpleSetColor.trim()) {
+    return alert(text.missingSimpleColor);
+  }
+
+  if (simpleSet && !simpleSetStyle) {
+    return alert(text.missingSimpleStyle);
+  }
+
+  addToCart({
+    type: 'custom',
+    name: language === 'fr'
+      ? 'Création personnalisée'
+      : 'Custom design',
+    shape,
+    colors,
+    chrome,
+    jewelry,
+    relief,
+    desc,
+    simpleSet,
+    simpleSetColor: simpleSet ? simpleSetColor.trim() : '',
+    simpleSetStyle: simpleSet ? simpleSetStyle : '',
+    simpleSetSurcharge: simpleSet ? 10 : 0,
+    inspirations: [...inspirations],
+    price: null
+  });
+
+  goTo('cart');
+}
 
   async function submit() {
   if (!isValidEmail(email)) {
@@ -1577,20 +2306,18 @@ shape,
   )}
 </Section>
 </div>
-        <button
-  onClick={submit}
-  disabled={submitting}
-  className="ab-custom-submit"
+
+<button
+  type="button"
+  onClick={addCustomToCart}
+  className="ab-add-to-cart ab-custom-cart-button"
 >
-  {submitting ? (
-  text.submitting
-) : (
-  <>
-    {text.submit}
-    <Send className="w-4 h-4" />
-  </>
-)}
+  <ShoppingBag size={20} strokeWidth={1.7} />
+  {language === 'fr'
+    ? 'AJOUTER AU PANIER'
+    : 'ADD TO CART'}
 </button>
+
       </div>
     </div>
   );
@@ -1995,6 +2722,14 @@ function MeasurementsBlock({
   {text.instruction}
 </p>
 
+
+<p className="ab-measurements-alternative">
+  {language === 'fr'
+    ? "Si vous n'avez pas de pièce en euros, tracez un segment de exactement 1 cm sur une feuille de papier et placez-le à côté de votre main sur chaque photo. Le segment doit être bien visible."
+    : "If you don't have a euro coin, draw a line exactly 1 cm long on a sheet of paper and place it next to your hand in each photo. Make sure the line is clearly visible."}
+</p>
+
+
 <p className="text-neutral-500 text-sm mb-5 leading-relaxed">
   {text.reference}
 </p>
@@ -2340,9 +3075,21 @@ function OrdersList({ orders, onSelect }) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className={`text-[10px] tracking-widest uppercase px-2 py-0.5 rounded-full ${o.status === 'done' ? 'bg-green-950 text-green-300 border border-green-900' : o.status === 'processing' ? 'bg-amber-950 text-amber-300 border border-amber-900' : 'bg-neutral-50 text-neutral-950'}`}>{o.status === 'done' ? 'Traitée' : o.status === 'processing' ? 'En cours' : 'Nouvelle'}</span>
-                  <span className="text-xs text-neutral-500">{o.type === 'design' ? 'Design existant' : 'Sur mesure'}</span>
+                  <span className="text-xs text-neutral-500">
+{o.type === 'cart'
+  ? 'Panier multiple'
+  : o.type === 'design'
+    ? 'Design existant'
+    : 'Sur mesure'}
+</span>
                 </div>
-                <p className="font-medium text-neutral-100 truncate">{o.type === 'design' ? `${o.designName} — ${o.designPrice}€` : 'Commande personnalisée'}</p>
+                <p className="font-medium text-neutral-100 truncate">
+{o.type === 'cart'
+  ? `Panier — ${o.items?.length || 0} article(s)`
+  : o.type === 'design'
+    ? `${o.designName} — ${o.designPrice}€`
+    : 'Commande personnalisée'}
+</p>
                 <p className="text-sm text-neutral-500 truncate">{o.contact}</p>
                 <p className="text-xs text-neutral-600 font-mono mt-0.5">#{o.id}</p>
               </div>
@@ -2460,13 +3207,105 @@ function OrderDetail({ order, onBack, onUpdate, onDelete }) {
         <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6 pb-6 border-b border-neutral-800">
           <div>
             <p className="text-xs text-neutral-500 mb-1 font-mono">#{order.id}</p>
-            <h2 className="font-serif text-2xl text-neutral-50 mb-1" style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{order.type === 'design' ? `${order.designName} — ${order.designPrice}€` : 'Commande personnalisée'}</h2>
+            
+<h2
+  className="font-serif text-2xl text-neutral-50 mb-1"
+  style={{ fontFamily: 'ui-serif, Georgia, serif' }}
+>
+  {order.type === 'cart'
+    ? `Panier — ${order.items?.length || 0} article(s)`
+    : order.type === 'design'
+      ? `${order.designName} — ${order.designPrice}€`
+      : 'Commande personnalisée'}
+</h2>
+
             <p className="text-sm text-neutral-500">{new Date(order.createdAt).toLocaleString('fr-FR')}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             {['new', 'processing', 'done'].map(s => <button key={s} onClick={() => onUpdate(s)} className={`px-3 py-1.5 text-xs rounded-full transition-colors ${order.status === s ? 'bg-neutral-50 text-neutral-950' : 'border border-neutral-700 text-neutral-400 hover:border-neutral-400'}`}>{s === 'new' ? 'Nouvelle' : s === 'processing' ? 'En cours' : 'Traitée'}</button>)}
           </div>
         </div>
+
+{order.type === 'cart' && (
+  <div className="ab-admin-cart-items">
+    <h3>
+      ARTICLES COMMANDÉS ({order.items?.length || 0})
+    </h3>
+
+    {(order.items || []).map((item, index) => (
+      <div
+        key={item.cartId || index}
+        className="ab-admin-cart-item"
+      >
+        <h4>
+          {index + 1}. {item.designName || item.name ||
+            'Création personnalisée'}
+        </h4>
+
+        <p>
+          <strong>Type :</strong>{' '}
+          {item.type === 'custom'
+            ? 'Création personnalisée'
+            : 'Design existant'}
+        </p>
+
+        <p>
+          <strong>Forme :</strong> {item.shape || 'Non précisée'}
+        </p>
+
+        {item.type === 'design' && (
+          <>
+            <p>
+              <strong>Prix :</strong>{' '}
+              {Number(item.designPrice ?? item.price ?? 0).toFixed(2)} €
+            </p>
+            {item.modifications && (
+              <p>
+                <strong>Modifications :</strong>{' '}
+                {item.modifications}
+              </p>
+            )}
+          </>
+        )}
+
+        {item.type === 'custom' && (
+          <>
+            <p><strong>Prix :</strong> À définir</p>
+            <p><strong>Couleurs :</strong> {item.colors || '-'}</p>
+            <p><strong>Chrome :</strong> {item.chrome || '-'}</p>
+            <p><strong>Bijoux :</strong> {item.jewelry || '-'}</p>
+            <p><strong>Relief :</strong> {item.relief || '-'}</p>
+            <p className="whitespace-pre-wrap">
+              <strong>Description :</strong> {item.desc || '-'}
+            </p>
+
+            {item.inspirations?.length > 0 && (
+              <div className="ab-admin-cart-photos">
+                {item.inspirations.map((photo, i) => (
+                  <OrderPhotoCard
+                    key={i}
+                    imageRef={photo}
+                    label={`Inspiration ${i + 1}`}
+                    filename={`inspiration-${index + 1}-${i + 1}.jpg`}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {item.simpleSet && (
+          <p>
+            <strong>Set simple :</strong>{' '}
+            {item.simpleSetColor || '-'} —{' '}
+            {item.simpleSetStyle || '-'}
+          </p>
+        )}
+      </div>
+    ))}
+  </div>
+)}
+
         <DetailRow label="Email">
   <p className="font-medium text-neutral-100">
     {order.email || order.contact || '-'}

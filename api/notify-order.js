@@ -76,6 +76,86 @@ function shippingHtml(order) {
 }
 
 function orderDetailsHtml(order) {
+
+  if (order.type === 'cart') {
+    const items = order.items || []
+
+    const itemsHtml = items.map((item, index) => {
+      const isCustom = item.type === 'custom'
+
+      const name = isCustom
+        ? 'Création personnalisée'
+        : item.designName || 'Design existant'
+
+      const price = isCustom
+        ? 'Prix à définir'
+        : `${Number(item.designPrice ?? item.price ?? 0).toFixed(2)} €`
+
+      const details = isCustom
+        ? `
+          <p><strong>Couleurs :</strong> ${escapeHtml(item.colors || '-')}</p>
+          <p><strong>Chrome :</strong> ${escapeHtml(item.chrome || '-')}</p>
+          <p><strong>Bijoux :</strong> ${escapeHtml(item.jewelry || '-')}</p>
+          <p><strong>Relief :</strong> ${escapeHtml(item.relief || '-')}</p>
+          <p><strong>Description :</strong> ${escapeHtml(item.desc || '-')}</p>
+        `
+        : `
+          <p><strong>Modifications :</strong> ${escapeHtml(item.modifications || '-')}</p>
+        `
+
+      return `
+        <tr>
+          <td colspan="2" style="padding:20px 0;border-bottom:1px solid #ddd;">
+            <h3 style="margin:0 0 10px;">
+              ${index + 1}. ${escapeHtml(name)}
+            </h3>
+
+            <p><strong>Quantité :</strong> ${Number(item.quantity) || 1}</p>
+            <p><strong>Forme / longueur :</strong> ${escapeHtml(shapeLabel(item.shape))}</p>
+            ${details}
+
+            ${item.simpleSet
+              ? `
+                <p><strong>Set simple :</strong> Oui</p>
+                <p><strong>Couleur :</strong> ${escapeHtml(item.simpleSetColor || '-')}</p>
+                <p><strong>Style :</strong> ${escapeHtml(item.simpleSetStyle || '-')}</p>
+              `
+              : ''
+            }
+
+            <p><strong>Prix :</strong> ${escapeHtml(price)}</p>
+          </td>
+        </tr>
+      `
+    }).join('')
+
+    return `
+      ${itemsHtml}
+      <tr>
+        <td style="padding:16px 0;">
+          <strong>Livraison</strong>
+        </td>
+        <td>${Number(order.shippingFee || 0).toFixed(2)} €</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;">
+          <strong>${order.pricePending ? 'Montant partiel' : 'Total'}</strong>
+        </td>
+        <td>
+          <strong>
+            ${Number(order.itemsSubtotal || 0) + Number(order.shippingFee || 0)} €
+          </strong>
+        </td>
+      </tr>
+      ${order.pricePending
+        ? `<tr><td colspan="2" style="padding:8px 0;">
+             Le prix des créations personnalisées reste à définir.
+           </td></tr>`
+        : ''
+      }
+    `
+  }
+
   if (order.type === 'custom') {
     return `
       <tr>
@@ -236,6 +316,25 @@ function collectPhotoEntries(order) {
       })
     }
   }
+
+/* Photos des créations personnalisées du panier */
+
+for (const [itemIndex, item] of (order.items || []).entries()) {
+  for (const [photoIndex, path] of
+    (item.inspirations || []).entries()) {
+
+    if (
+      typeof path === 'string' &&
+      !path.startsWith('data:') &&
+      !path.startsWith('http')
+    ) {
+      photos.push({
+        path,
+        name: `Article ${itemIndex + 1} - Inspiration ${photoIndex + 1}.jpg`
+      })
+    }
+  }
+}
 
   return photos
 }
@@ -403,10 +502,14 @@ export default async function handler(req, res) {
       )
   ).trim()
 
-  const typeLabel =
-    order.type === 'design'
+  
+const typeLabel =
+  order.type === 'cart'
+    ? `Panier — ${order.items?.length || 0} article(s)`
+    : order.type === 'design'
       ? `Design existant — ${order.designName || ''}`
       : 'Commande personnalisée'
+
 
   const details = orderDetailsHtml(order)
 
@@ -495,26 +598,35 @@ export default async function handler(req, res) {
         </h2>
 
         ${
-          order.type === 'design'
+          order.type === 'design' ||
+(order.type === 'cart' && !order.pricePending)
             ? `
               <p>
                 Montant :
                 <strong>
                   ${escapeHtml(
-  order.totalPrice ??
-  (
-    Number(order.designPrice || 0) +
-    (order.simpleSet ? Number(order.simpleSetSurcharge || 10) : 0)
-  )
+  
+order.type === 'cart'
+  ? order.totalPrice
+  : (
+      order.totalPrice ??
+      (
+        Number(order.designPrice || 0) +
+        (order.simpleSet
+          ? Number(order.simpleSetSurcharge || 10)
+          : 0)
+      )
+    )
+
 )} €
                 </strong>
               </p>
             `
             : `
               <p>
-                Pour une commande personnalisée,
-                attendez la validation du montant final
-                avant d'effectuer le virement.
+                Si votre commande comprend une création personnalisée,
+attendez la confirmation du montant final
+avant d'effectuer le virement.
               </p>
             `
         }
@@ -588,14 +700,18 @@ export default async function handler(req, res) {
           <td>${escapeHtml(typeLabel)}</td>
         </tr>
 
-        <tr>
-          <td style="padding:6px 12px 6px 0;color:#777;">
-            Forme / longueur
-          </td>
-          <td>
-            ${escapeHtml(shapeLabel(order.shape))}
-          </td>
-        </tr>
+        
+${order.type !== 'cart' ? `
+  <tr>
+    <td style="padding:6px 12px 6px 0;color:#777;">
+      Forme / longueur
+    </td>
+    <td>
+      ${escapeHtml(shapeLabel(order.shape))}
+    </td>
+  </tr>
+` : ''}
+
 
         ${details}
         ${simpleSetHtml(order)}

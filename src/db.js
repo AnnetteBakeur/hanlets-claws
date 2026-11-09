@@ -86,11 +86,40 @@ async function storeOrderPhotos(order) {
     }
   }
 
-  return {
-    ...order,
-    measurements,
-    inspirations
+const items = []
+
+for (const [itemIndex, item] of (order.items || []).entries()) {
+  const itemInspirations = []
+
+  for (const [photoIndex, value] of
+    (item.inspirations || []).entries()) {
+
+    if (isInlineImage(value)) {
+      const path = await uploadInlineImage(
+        value,
+        `${order.id}/items/${itemIndex + 1}/inspirations/photo-${photoIndex + 1}.jpg`
+      )
+
+      itemInspirations.push(path)
+    } else if (value) {
+      itemInspirations.push(value)
+    }
   }
+
+  items.push({
+    ...item,
+    inspirations: itemInspirations
+  })
+}
+
+  
+return {
+  ...order,
+  measurements,
+  inspirations,
+  ...(order.items ? { items } : {})
+}
+
 }
 
 function collectStoragePaths(order) {
@@ -107,6 +136,18 @@ function collectStoragePaths(order) {
       paths.push(value)
     }
   }
+
+for (const item of order?.items || []) {
+  for (const value of item.inspirations || []) {
+    if (
+      typeof value === 'string' &&
+      !value.startsWith('data:') &&
+      !value.startsWith('http')
+    ) {
+      paths.push(value)
+    }
+  }
+}
 
   return paths
 }

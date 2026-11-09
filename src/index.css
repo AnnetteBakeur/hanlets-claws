@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Parisienne&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Parisienne&family=Nothing+You+Could+Do&display=swap');
+
 
 @tailwind base;
 @tailwind components;
@@ -18,7 +19,7 @@ body,
 
 
 :root {
-  --site-bg: #070711;
+  --site-bg: #ffffff;
   --site-bg-secondary: #0d0918;
 
   --site-surface: rgba(19, 15, 34, 0.82);
@@ -65,7 +66,7 @@ body,
 html {
   min-height: 100%;
   scroll-behavior: smooth;
-  background: var(--site-bg);
+  background: #ffffff;
 }
 
 body {
@@ -73,7 +74,7 @@ body {
   margin: 0;
   overflow-x: hidden;
   color: var(--site-text);
-  background: var(--site-bg);
+  background: #ffffff;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -426,3 +427,15 @@ select {
   }
 }
 
+
+/* ECRAN DE CHARGEMENT BLANC UNIQUEMENT */
+
+.site-shell.site-shell-loading {
+  background: #ffffff !important;
+  background-image: none !important;
+}
+
+.site-shell.site-shell-loading::before,
+.site-shell.site-shell-loading::after {
+  display: none !important;
+}
