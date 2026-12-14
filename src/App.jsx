@@ -79,7 +79,7 @@ function getShippingFee(country) {
 
   if (!normalizedCountry) return 0;
 
-  return normalizedCountry === 'france' ? 0 : 3;
+  return normalizedCountry === 'france' ? 5 : 8;
 }
 
 function hasAllMeasurements(measurements) {
@@ -1373,8 +1373,8 @@ const [simpleSetStyle, setSimpleSetStyle] = useState('');
         postalCode: 'Code postal',
         city: 'Ville',
         country: 'Pays',
-        internationalShipping: 'Livraison hors France : +3 €',
-        internationalPrice: 'dont +3 € de livraison hors France',
+        internationalShipping: 'Livraison : 5 € en France / 8 € à l’international',
+        internationalPrice: 'frais de livraison inclus',
         modifications: 'Modifications souhaitées',
         modificationsInfo:
           'Indiquez ici les couleurs, motifs ou détails que vous souhaitez modifier.',
@@ -1413,8 +1413,8 @@ const [simpleSetStyle, setSimpleSetStyle] = useState('');
         postalCode: 'Postal code',
         city: 'City',
         country: 'Country',
-        internationalShipping: 'Shipping outside France: +€3',
-        internationalPrice: 'including +€3 shipping outside France',
+        internationalShipping: 'Shipping: €5 within France / €8 internationally',
+        internationalPrice: 'including shipping fees',
         modifications: 'Requested changes',
         modificationsInfo:
           'Tell me which colours, patterns or details you would like to change.',
@@ -1661,7 +1661,7 @@ shape,
 
     {shippingFee > 0 && (
   <p className="ab-shipping-fee-note">
-    Livraison hors France : +3 €
+    Livraison : 5 € en France / 8 € à l'international
   </p>
 )}
 
@@ -1814,7 +1814,7 @@ const [simpleSetStyle, setSimpleSetStyle] = useState('');
         postalCode: 'Code postal',
         city: 'Ville',
         country: 'Pays',
-        internationalShipping: 'Livraison hors France : +3 €',
+        internationalShipping: 'Livraison : 5 € en France / 8 € à l/international',
 
         colors: 'Couleurs',
         colorsPlaceholder: 'Décrivez les couleurs souhaitées...',
@@ -1879,7 +1879,7 @@ const [simpleSetStyle, setSimpleSetStyle] = useState('');
         postalCode: 'Postal code',
         city: 'City',
         country: 'Country',
-        internationalShipping: 'Shipping outside France: +€3',
+        internationalShipping: 'Shipping: €5 within France / €8 internationally',
 
         colors: 'Colours',
         colorsPlaceholder: 'Describe the colours you would like...',
@@ -3336,7 +3336,7 @@ function OrderDetail({ order, onBack, onUpdate, onDelete }) {
 {Number(order.shippingFee || 0) > 0 && (
   <DetailRow label="Frais de livraison">
     <p className="text-neutral-200">
-      +{Number(order.shippingFee)} € — hors France
+      +{Number(order.shippingFee)} €
     </p>
   </DetailRow>
 )}
