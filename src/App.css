@@ -5460,3 +5460,358 @@ flex-shrink: 0;
   }
 }
 
+/* FICHES DESIGNS — CORRECTION DE LA DISPOSITION */
+
+.site-shell.site-shell-order .ab-order-side-top {
+  display: none !important;
+}
+
+@media (min-width: 1100px) {
+
+  .site-shell.site-shell-order .ab-order-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+  }
+
+  .site-shell.site-shell-order .ab-order-modifications,
+  .site-shell.site-shell-order .ab-order-shape,
+  .site-shell.site-shell-order .ab-order-simple-set {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+
+  .site-shell.site-shell-order .ab-order-form > button:last-child {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+
+}
+
+/* TITRES — CARTE CADEAU ET FREESTYLE */
+
+.site-shell.site-shell-public .ab-gift-card-title,
+.site-shell.site-shell-public .ab-freestyle-title {
+  margin-bottom: 24px !important;
+}
+
+.site-shell.site-shell-public .ab-freestyle-title {
+  color: #802337 !important;
+}
+
+@media (max-width: 620px) {
+
+  .site-shell.site-shell-public .ab-gift-card-title {
+    font-size: clamp(36px, 10vw, 52px) !important;
+  }
+
+  .site-shell.site-shell-public .ab-freestyle-title {
+    font-size: clamp(28px, 7.5vw, 42px) !important;
+  }
+
+}
+
+/* FREESTYLE — FOND CRÈME ET PORTRAIT */
+
+.ab-freestyle-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #f3ebdd;
+  color: #302123;
+}
+
+/* Portrait en arrière-plan */
+
+.ab-freestyle-page::before {
+  content: "";
+  position: absolute;
+  top: 45px;
+  right: 3%;
+  width: 40%;
+  max-width: 550px;
+  aspect-ratio: 4 / 5;
+  background-image: url('/images/freestyle-portrait.jpg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 1;
+  z-index: -1;
+  pointer-events: none;
+
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    black 35%,
+    rgba(0, 0, 0, 0.9) 50%,
+    transparent 74%
+  );
+
+  mask-image: radial-gradient(
+    ellipse at center,
+    black 35%,
+    rgba(0, 0, 0, 0.9) 50%,
+    transparent 74%
+  );
+}
+
+/* Titre */
+
+.ab-freestyle-page .ab-freestyle-title {
+  color: #651c30 !important;
+}
+
+/* Textes */
+
+.ab-freestyle-page .text-neutral-400 {
+  color: #651c30 !important;
+}
+
+.ab-freestyle-page label,
+.ab-freestyle-page h2 {
+  color: #302123;
+}
+
+/* Champs du formulaire */
+
+.ab-freestyle-page .ab-freestyle-field {
+  background: rgba(255, 250, 242, 0.85);
+  border: 1px solid rgba(101, 28, 48, 0.35);
+  color: #302123;
+}
+
+.ab-freestyle-page .ab-freestyle-field::placeholder {
+  color: #927d80;
+}
+
+.ab-freestyle-page input[type="checkbox"] {
+  accent-color: #651c30;
+}
+
+/* Bouton d'ajout au panier */
+
+.ab-freestyle-page button.bg-white {
+  background: #651c30 !important;
+  color: #f3ebdd !important;
+}
+
+.ab-freestyle-page button.bg-white:hover {
+  background: #802337 !important;
+}
+
+.ab-freestyle-page .border-neutral-700 {
+  border-color: rgba(101, 28, 48, 0.3);
+}
+
+/* Version téléphone */
+
+@media (max-width: 767px) {
+  .ab-freestyle-page::before {
+    top: 15px;
+    right: 0;
+    width: 42%;
+    opacity: 1;
+  }
+
+  .ab-freestyle-page > div > .flex.items-start {
+    min-height: 180px;
+    padding-right: 40%;
+  }
+}
+
+/* FREESTYLE — CORRECTION DES COULEURS */
+
+.site-shell .ab-freestyle-page h1.ab-freestyle-title {
+  color: #780F28 !important;
+  -webkit-text-fill-color: #780F28 !important;
+  opacity: 1 !important;
+}
+
+.site-shell .ab-freestyle-page .ab-freestyle-field {
+  background: #fffaf2 !important;
+  color: #302123 !important;
+  border: 1px solid #a68c83 !important;
+}
+
+.site-shell .ab-freestyle-page .ab-freestyle-field::placeholder {
+  color: #927d80 !important;
+}
+
+/* FREESTYLE — VERSION FINALE */
+
+.site-shell .ab-freestyle-page {
+  position: relative;
+  overflow: hidden;
+  background: #f3ebdd !important;
+  color: #302123 !important;
+}
+
+/* Le contenu doit rester au-dessus de l'image */
+.site-shell .ab-freestyle-page > div {
+  position: relative;
+  z-index: 2;
+}
+
+/* Une seule colonne */
+.site-shell .ab-freestyle-page .ab-freestyle-content {
+  position: relative;
+  max-width: 920px;
+  padding-right: min(34vw, 430px);
+}
+
+/* Titre vraiment bordeaux */
+.site-shell .ab-freestyle-page h1.ab-freestyle-title,
+.site-shell .ab-freestyle-page .ab-designs-title.ab-freestyle-title {
+  color: #7c102d !important;
+  -webkit-text-fill-color: #7c102d !important;
+  opacity: 1 !important;
+}
+
+/* Texte sous le titre */
+.site-shell .ab-freestyle-page .text-neutral-400 {
+  color: #7c102d !important;
+}
+
+/* Portrait à droite */
+.site-shell .ab-freestyle-page::before {
+  content: "";
+  position: absolute;
+  top: 72px;
+  right: 0;
+  width: min(50vw, 500px);
+  height: min(78vh, 700px);
+  background-image: url('/images/freestyle-portrait.jpg');
+  background-repeat: no-repeat;
+  background-position: right top;
+  background-size: contain;
+  opacity: 1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Léger fondu uniquement à gauche et en bas */
+.site-shell .ab-freestyle-page::after {
+  content: "";
+  position: absolute;
+  top: 72px;
+  right: 0;
+  width: min(34vw, 420px);
+  height: min(78vh, 700px);
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, #f3ebdd 0%, rgba(243, 235, 221, 0) 14%),
+    linear-gradient(to top, #f3ebdd 0%, rgba(243, 235, 221, 0) 16%);
+}
+
+/* Champs */
+.site-shell .ab-freestyle-page .ab-freestyle-field {
+  background: #fffaf2 !important;
+  color: #302123 !important;
+  border: 1px solid #a68c83 !important;
+}
+
+.site-shell .ab-freestyle-page .ab-freestyle-field::placeholder {
+  color: #927d80 !important;
+}
+
+/* Textes de formulaire */
+.site-shell .ab-freestyle-page label,
+.site-shell .ab-freestyle-page h2 {
+  color: #302123 !important;
+}
+
+/* Bouton */
+.site-shell .ab-freestyle-page button.bg-white {
+  background: #7c102d !important;
+  color: #f3ebdd !important;
+}
+
+.site-shell .ab-freestyle-page button.bg-white:hover {
+  background: #941539 !important;
+}
+
+/* Checkbox */
+.site-shell .ab-freestyle-page input[type="checkbox"] {
+  accent-color: #7c102d;
+}
+
+/* Mobile / écran plus petit */
+@media (max-width: 980px) {
+  .site-shell .ab-freestyle-page .ab-freestyle-content {
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .site-shell .ab-freestyle-page::before {
+    width: 36%;
+    height: 220px;
+    top: 62px;
+  }
+
+  .site-shell .ab-freestyle-page::after {
+    width: 36%;
+    height: 220px;
+    top: 62px;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-shell .ab-freestyle-page::before {
+    width: 40%;
+    height: 180px;
+    top: 56px;
+  }
+
+  .site-shell .ab-freestyle-page::after {
+    width: 40%;
+    height: 180px;
+    top: 56px;
+  }
+}
+
+/* FREESTYLE — SUPPRESSION DU PORTRAIT */
+
+.site-shell .ab-freestyle-page::before,
+.site-shell .ab-freestyle-page::after {
+  display: none !important;
+}
+
+.site-shell .ab-freestyle-page .ab-freestyle-content {
+  width: 100%;
+  max-width: none;
+  padding-right: 0;
+}
+
+.site-shell .ab-freestyle-page > div > .flex.items-start {
+  min-height: 0;
+  padding-right: 0;
+}
+
+/* FREESTYLE — LISIBILITÉ DES FORMES */
+
+.ab-freestyle-page button.bg-black {
+  color: #f3ebdd;
+}
+
+.ab-freestyle-page button.bg-black span {
+  color: #f3ebdd;
+}
+
+.ab-freestyle-page button.bg-black strong {
+  color: #f3ebdd;
+}
+
+/* FREESTYLE — MODÈLE 11 */
+
+.site-shell .ab-freestyle-page .ab-shape-natural {
+  color: #f3ebdd !important;
+}
+
+.site-shell .ab-freestyle-page .ab-shape-natural strong,
+.site-shell .ab-freestyle-page .ab-shape-natural-number {
+  color: #f3ebdd !important;
+}
+
+.site-shell .ab-freestyle-page .ab-shape-natural.is-selected {
+  background: #780f28 !important;
+  border-color: #780f28 !important;
+}

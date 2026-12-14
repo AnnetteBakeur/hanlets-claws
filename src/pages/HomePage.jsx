@@ -22,9 +22,9 @@ export default function HomePage({
           welcome: 'Bienvenue dans la Bakeury',
           chapter1: 'CHAPITRE 01',
           bakeury: 'LA BAKEURY',
-          originalDesigns: 'DESIGNS ORIGINAUX',
+          originalDesigns: 'DESIGNS',
           selection: 'SÉLECTION',
-          softPrices: 'PRIX DOUX',
+          softPrices: 'FREESTYLE',
           customOrder: 'COMMANDE PERSONNALISÉE',
           chapter2: 'CHAPITRE 02',
           newIn: 'NOUVEAUTÉS',
@@ -36,9 +36,9 @@ export default function HomePage({
           welcome: 'Welcome to the Bakeury',
           chapter1: 'CHAPTER 01',
           bakeury: 'THE BAKEURY',
-          originalDesigns: 'ORIGINAL DESIGNS',
+          originalDesigns: 'DESIGNS',
           selection: 'SELECTION',
-          softPrices: 'SOFT PRICES',
+          softPrices: 'FREESTYLE',
           customOrder: 'CUSTOM ORDER',
           chapter2: 'CHAPTER 02',
           newIn: 'NEW IN',
@@ -99,7 +99,7 @@ export default function HomePage({
     {/* 01 — DESIGNS ORIGINAUX */}
     <button
       className="ab2-card ab2-card-original"
-      onClick={() => goTo('designs-original')}
+      onClick={() => goTo('designs')}
     >
       <span className="ab2-card-number">01</span>
 
@@ -113,7 +113,7 @@ export default function HomePage({
     {/* 02 — PRIX DOUX */}
     <button
       className="ab2-card ab2-card-soft"
-      onClick={() => goTo('designs-soft')}
+      onClick={() => goTo('freestyle')}
     >
       <span className="ab2-card-number">02</span>
 

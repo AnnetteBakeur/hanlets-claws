@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles, Upload, X, Plus, Lock, Camera, Trash2, ArrowLeft, ArrowRight, Check, ImagePlus, Send, Package, LogOut, Edit3, Menu, ChevronRight, Search, Download, Home, Settings, Eye, EyeOff, ShoppingBag } from 'lucide-react';
 import * as db from './db';
 import HomePage from './pages/HomePage';
@@ -150,12 +151,23 @@ function prepareCartOrder({
     0
   );
 
-  const deliveryCountry =
-    shipping.country === 'Autre'
-      ? shipping.otherCountry.trim()
-      : shipping.country;
+  const needsShippingAddress = items.some(
+  (item) =>
+    item.type !== 'gift-card' ||
+    item.giftCardFormat === 'paper'
+);
 
-  const shippingFee = getShippingFee(deliveryCountry);
+const deliveryCountry = needsShippingAddress
+  ? (shipping.country === 'Autre'
+      ? shipping.otherCountry.trim()
+      : shipping.country)
+  : '';
+
+  const shippingFee = items.some(
+  (item) => item.type !== 'gift-card'
+)
+  ? getShippingFee(deliveryCountry)
+  : 0;
 
   return {
     type: 'cart',
@@ -515,6 +527,22 @@ className={`site-shell min-h-screen text-neutral-100 ${
 addToCart={addToCart}
 />}
 
+{page === 'gift-card' && (
+  <GiftCardPage
+  goTo={goTo}
+  language={language}
+  addToCart={addToCart}
+/>
+)}
+
+{page === 'freestyle' && (
+  <FreestylePage
+    goTo={goTo}
+    language={language}
+    addToCart={addToCart}
+  />
+)}
+
 {page === 'cart' && (
   
 <CartPage
@@ -568,12 +596,16 @@ function Header({
     ? [
         { id: 'home', label: 'LA BAKEURY' },
         { id: 'designs', label: 'DESIGNS' },
-        { id: 'custom', label: 'PERSONNALISÉS' }
+        { id: 'custom', label: 'PERSONNALISÉS' },
+        { id: 'gift-card', label: 'CARTE CADEAU' },
+        { id: 'freestyle', label: 'FREESTYLE' }
       ]
     : [
         { id: 'home', label: 'THE BAKEURY' },
         { id: 'designs', label: 'DESIGNS' },
-        { id: 'custom', label: 'CUSTOM' }
+        { id: 'custom', label: 'CUSTOM' },
+        { id: 'gift-card', label: 'GIFT CARD' },
+        { id: 'freestyle', label: 'FREESTYLE' }
       ];
 
   const navigate = (id) => {
@@ -667,7 +699,435 @@ function Header({
 }
 
 
+function GiftCardPage({ goTo, language, addToCart }) {
+  const fr = language === 'fr';
 
+  const [model, setModel] = useState(1);
+  const [format, setFormat] = useState('digital');
+  const [amount, setAmount] = useState('25');
+  const [sender, setSender] = useState('');
+  const [receiver, setReceiver] = useState('');
+  const [modifications, setModifications] = useState('');
+
+  const total = (Number(amount) || 0) +
+    (format === 'paper' ? 5 : 0);
+
+function addGiftCardToCart() {
+  const value = Number(amount);
+
+  if (!Number.isFinite(value) || value < 25) {
+    return alert(fr
+      ? 'Le montant minimum est de 25 €.'
+      : 'The minimum amount is €25.');
+  }
+
+  if (!sender.trim() || !receiver.trim()) {
+    return alert(fr
+      ? 'Veuillez renseigner les deux noms.'
+      : 'Please enter both names.');
+  }
+
+  addToCart({
+    type: 'gift-card',
+    designName: fr ? 'Carte cadeau' : 'Gift card',
+    designPrice: total,
+    image: `/images/gift-card-${model}.jpg`,
+    giftCardModel: model,
+    giftCardFormat: format,
+    giftCardAmount: value,
+    giftCardSender: sender.trim(),
+    giftCardReceiver: receiver.trim(),
+    modifications: format === 'paper'
+      ? modifications.trim()
+      : ''
+  });
+
+  goTo('cart');
+}
+
+  const fieldClass =
+    'w-full bg-neutral-900 border border-neutral-700 rounded-xl px-4 py-3 text-white';
+
+  return (
+    <main className="bg-black text-white min-h-screen">
+      <div className="max-w-6xl mx-auto px-5 py-10 lg:py-16">
+
+        <BackButton
+          onClick={() => goTo('home')}
+          label={fr ? 'Retour à l’accueil' : 'Back to home'}
+        />
+
+        <h1 className="ab-designs-title ab-gift-card-title">
+          {fr ? 'Carte cadeau' : 'Gift card'}
+        </h1>
+
+        <p className="text-neutral-400 mb-10">
+          {fr
+            ? 'Offrez une création unique à la personne de votre choix.'
+            : 'Offer a unique creation to someone special.'}
+        </p>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+
+          <div className="space-y-8">
+
+            <h2 className="text-xl font-bold uppercase">
+              {fr ? 'Choisissez votre modèle' : 'Choose your design'}
+            </h2>
+
+            <div className="grid grid-cols-2 gap-4">
+              {[1, 2].map((id) => (
+                <div key={id} className="space-y-3">
+
+                  <ZoomableImage
+                    src={`/images/gift-card-${id}.jpg`}
+                    alt={`Gift card ${id}`}
+                    className="w-full aspect-[3/2] object-contain"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setModel(id)}
+                    className={`relative w-full border rounded-xl py-3 leading-normal ${
+                      model === id
+                        ? 'bg-white text-black border-white'
+                        : 'border-neutral-600 text-white'
+                    }`}
+                  >
+                    {fr ? 'Modèle' : 'Design'} {id}
+                    {model === id ? ' ✓' : ''}
+                  </button>
+
+                </div>
+              ))}
+            </div>
+
+            <h2 className="text-xl font-bold uppercase">
+              {fr ? 'Guide des budgets' : 'Budget guide'}
+            </h2>
+
+            <ZoomableImage
+              src="/images/budget-guide.jpg"
+              alt={fr ? 'Guide des budgets' : 'Budget guide'}
+              className="w-full object-contain"
+            />
+
+          </div>
+
+          <div className="space-y-6">
+
+            <h2 className="text-xl font-bold uppercase">
+              {fr ? 'Personnalisez votre carte' : 'Personalise your card'}
+            </h2>
+
+            <div className="space-y-3">
+
+              <button
+                type="button"
+                onClick={() => setFormat('digital')}
+                className={`w-full border rounded-xl p-4 text-left ${
+                  format === 'digital'
+                    ? 'border-white bg-neutral-800'
+                    : 'border-neutral-700'
+                }`}
+              >
+                {format === 'digital' ? '● ' : '○ '}
+                {fr ? 'Version numérique' : 'Digital version'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFormat('paper')}
+                className={`w-full border rounded-xl p-4 text-left ${
+                  format === 'paper'
+                    ? 'border-white bg-neutral-800'
+                    : 'border-neutral-700'
+                }`}
+              >
+                {format === 'paper' ? '● ' : '○ '}
+                {fr ? 'Version papier' : 'Printed version'} — +5 €
+                <span className="block text-sm text-neutral-400 mt-1">
+                  {fr ? 'Envoi postal inclus' : 'Postage included'}
+                </span>
+              </button>
+
+            </div>
+
+            <label className="block space-y-2">
+              <span>{fr ? 'Montant souhaité (€)' : 'Gift card value (€)'}</span>
+              <input
+                type="number"
+                min="25"
+                step="1"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className={fieldClass}
+                placeholder="25"
+              />
+            </label>
+
+            <label className="block space-y-2">
+              <span>{fr ? 'De la part de' : 'From'}</span>
+              <input
+                type="text"
+                value={sender}
+                onChange={(e) => setSender(e.target.value)}
+                className={fieldClass}
+              />
+            </label>
+
+            <label className="block space-y-2">
+              <span>{fr ? 'Pour' : 'To'}</span>
+              <input
+                type="text"
+                value={receiver}
+                onChange={(e) => setReceiver(e.target.value)}
+                className={fieldClass}
+              />
+            </label>
+
+            {format === 'paper' && (
+              <label className="block space-y-2">
+                <span>
+                  {fr
+                    ? 'Modifications souhaitées (optionnel)'
+                    : 'Requested changes (optional)'}
+                </span>
+                <textarea
+                  rows={4}
+                  value={modifications}
+                  onChange={(e) => setModifications(e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+            )}
+
+            <div className="border-t border-neutral-700 pt-6">
+              <div className="flex justify-between text-2xl font-bold">
+                <span>Total</span>
+                <span>{total.toFixed(2)} €</span>
+              </div>
+            </div>
+<button
+  type="button"
+  onClick={addGiftCardToCart}
+  className="w-full bg-white text-black font-bold uppercase rounded-xl py-4 hover:bg-neutral-200 transition-colors"
+>
+  {fr ? 'Ajouter au panier' : 'Add to cart'}
+</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function FreestylePage({ goTo, language, addToCart }) {
+  const fr = language === 'fr';
+
+  const [colors, setColors] = useState('');
+  const [preferences, setPreferences] = useState('');
+  const [shape, setShape] = useState(null);
+  const [budget, setBudget] = useState('25');
+  const [accepted, setAccepted] = useState(false);
+
+  const fieldClass =
+  'w-full ab-freestyle-field rounded-xl px-4 py-3';
+
+  function addFreestyleToCart() {
+    const value = Number(budget);
+
+    if (!colors.trim()) {
+      return alert(fr
+        ? 'Veuillez renseigner les couleurs souhaitées.'
+        : 'Please enter your desired colours.');
+    }
+
+    if (!shape) {
+      return alert(fr
+        ? 'Veuillez choisir une forme.'
+        : 'Please choose a shape.');
+    }
+
+    if (!Number.isFinite(value) || value < 25) {
+      return alert(fr
+        ? 'Le budget minimum est de 25 €.'
+        : 'The minimum budget is €25.');
+    }
+
+    if (!accepted) {
+      return alert(fr
+        ? 'Veuillez accepter le principe du Freestyle.'
+        : 'Please accept the Freestyle concept.');
+    }
+
+    addToCart({
+      type: 'freestyle',
+      designName: 'Freestyle',
+      designPrice: value,
+      image: '',
+      shape,
+      freestyleColors: colors.trim(),
+      freestylePreferences: preferences.trim(),
+      freestyleBudget: value,
+      freestyleAccepted: true
+    });
+
+    goTo('cart');
+  }
+
+  return (
+    <main className="ab-freestyle-page min-h-screen">
+      <div className="max-w-6xl mx-auto px-5 py-10 lg:py-16">
+        <BackButton
+          onClick={() => goTo('home')}
+          label={fr ? 'Retour à l’accueil' : 'Back to home'}
+        />
+
+        <div className="flex items-start justify-between gap-6 mb-10">
+
+  <div className="flex-1 min-w-0">
+    <h1
+  className="ab-designs-title ab-freestyle-title"
+  style={{
+    color: '#780F28',
+    WebkitTextFillColor: '#780F28'
+  }}
+>
+  FREESTYLE
+</h1>
+
+    <p className="text-neutral-400 leading-relaxed">
+      {fr
+        ? "Si vous n'avez pas d'idée précise et que vous aimez mon style, partez sur un freestyle !"
+        : "If you don't have a specific idea in mind and you love my style, let's go for a freestyle!"}
+    </p>
+  </div>
+
+</div>
+
+        <div className="ab-freestyle-content space-y-8">
+<div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
+
+  <div className="space-y-6">
+
+    <label className="block space-y-2">
+      <span className="block text-xl font-bold">
+  {fr ? 'Couleurs souhaitées' : 'Desired colours'}
+</span>
+
+      <textarea
+        rows={5}
+        value={colors}
+        onChange={(e) => setColors(e.target.value)}
+        className={fieldClass}
+        placeholder={
+          fr
+            ? 'Exemple : rouge cerise, rose pâle, argenté…'
+            : 'Example: cherry red, pale pink, silver…'
+        }
+      />
+    </label>
+
+<label className="block space-y-2">
+  <span className="block text-xl font-bold">
+    {fr
+      ? 'Indications supplémentaires'
+      : 'Additional preferences'}
+
+    <span className="text-sm italic font-normal ml-2">
+      {fr ? '(Optionnel)' : '(Optional)'}
+    </span>
+  </span>
+
+  <p className="text-sm text-neutral-400">
+    {fr
+      ? 'Des motifs que vous adorez ou que vous souhaitez absolument éviter ?'
+      : 'Any patterns you love or absolutely want to avoid?'}
+  </p>
+
+  <textarea
+    rows={4}
+    value={preferences}
+    onChange={(e) => setPreferences(e.target.value)}
+    className={fieldClass}
+    placeholder={
+      fr
+        ? "Exemple : je déteste les pois, j'adore les spirales, pas de bijoux…"
+        : "Example: I hate polka dots, I love spirals, no charms…"
+    }
+  />
+</label>
+
+    <label className="block space-y-2">
+      <span className="block text-xl font-bold">
+  Budget (€)
+</span>
+
+      <input
+        type="number"
+        min="25"
+        step="1"
+        value={budget}
+        onChange={(e) => setBudget(e.target.value)}
+        className={fieldClass}
+        placeholder="25"
+      />
+    </label>
+
+  </div>
+
+  <div className="space-y-3 min-w-0">
+
+    <h2 className="text-xl font-bold">
+      {fr ? 'Longueur & forme' : 'Length & shape'}
+    </h2>
+
+    <ShapeSelector
+      value={shape}
+      onChange={setShape}
+      language={language}
+    />
+
+  </div>
+
+</div>
+
+            <label className="flex items-start gap-3 text-sm leading-relaxed">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                {fr
+  ? 'J’accepte de laisser une liberté artistique complète à Annette Bakeur, dans le respect des couleurs, de la forme, du budget et des indications renseignées. Aucun croquis ni aperçu ne me sera envoyé avant la réalisation.'
+  : 'I agree to give Annette Bakeur full artistic freedom, while respecting the colours, shape, budget and preferences provided. No sketch or preview will be sent before the design is made.'}
+              </span>
+            </label>
+
+            <div className="border-t border-neutral-700 pt-6">
+              <div className="flex justify-between text-2xl font-bold">
+                <span>Total</span>
+                <span>{Number(budget || 0).toFixed(2)} €</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={addFreestyleToCart}
+              className="w-full bg-white text-black font-bold uppercase rounded-xl py-4 hover:bg-neutral-200 transition-colors"
+            >
+              {fr ? 'Ajouter au panier' : 'Add to cart'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
 
 function CheckoutPage({
   goTo,
@@ -710,7 +1170,22 @@ const subtotal = cartItems.reduce(
   0
 );
 
-const shippingFee = getShippingFee(shipping.country);
+const hasNailItems = cartItems.some(
+  (item) => item.type !== 'gift-card'
+);
+
+const needsShippingAddress = hasNailItems || cartItems.some(
+  (item) => item.type === 'gift-card' &&
+    item.giftCardFormat === 'paper'
+);
+
+const shippingFee = hasNailItems
+  ? getShippingFee(
+      shipping.country === 'Autre'
+        ? shipping.otherCountry
+        : shipping.country
+    )
+  : 0;
 
 const finalTotal = subtotal + shippingFee;
 
@@ -728,25 +1203,27 @@ function validateCheckout() {
   }
 
   const requiredFields = [
-    shipping.firstName,
-    shipping.lastName,
+  shipping.firstName,
+  shipping.lastName,
+  ...(needsShippingAddress ? [
     shipping.address,
     shipping.postalCode,
     shipping.city,
     shipping.country
-  ];
+  ] : [])
+];
 
   if (requiredFields.some((value) => !value.trim())) {
     alert(fr ? 'Complétez toutes les informations de livraison.' : 'Please complete all shipping information.');
     return false;
   }
 
-  if (shipping.country === 'Autre' && !shipping.otherCountry.trim()) {
+  if (needsShippingAddress && shipping.country === 'Autre' && !shipping.otherCountry.trim()) {
     alert(fr ? 'Précisez votre pays de livraison.' : 'Please specify your shipping country.');
     return false;
   }
 
-  if (!existingCustomer && !hasAllMeasurements(measurements)) {
+  if (hasNailItems && !existingCustomer && !hasAllMeasurements(measurements)) {
     alert(
       fr
         ? 'Ajoutez les quatre photos de vos mesures ou indiquez que vous êtes déjà cliente.'
@@ -860,9 +1337,9 @@ async function handleCheckoutSubmit() {
 
 <section className="ab-checkout-section">
   <h2>
-    {isFrench
-      ? 'INFORMATIONS DE LIVRAISON'
-      : 'SHIPPING INFORMATION'}
+    {needsShippingAddress
+  ? (isFrench ? 'INFORMATIONS DE LIVRAISON' : 'SHIPPING INFORMATION')
+  : (isFrench ? 'VOS INFORMATIONS' : 'YOUR DETAILS')}
   </h2>
 
   {[
@@ -871,7 +1348,11 @@ async function handleCheckoutSubmit() {
     ['address', isFrench ? 'ADRESSE' : 'ADDRESS'],
     ['postalCode', isFrench ? 'CODE POSTAL' : 'POSTAL CODE'],
     ['city', isFrench ? 'VILLE' : 'CITY'],
-  ].map(([field, label]) => (
+  ].filter(([field]) =>
+  needsShippingAddress ||
+  field === 'firstName' ||
+  field === 'lastName'
+).map(([field, label]) => (
     <Fragment key={field}>
       <label htmlFor={`checkout-${field}`}>
         {label} *
@@ -888,6 +1369,8 @@ async function handleCheckoutSubmit() {
     </Fragment>
   ))}
 
+{needsShippingAddress && (
+  <>
   <label htmlFor="checkout-country">
     {isFrench ? 'PAYS' : 'COUNTRY'} *
   </label>
@@ -926,8 +1409,12 @@ async function handleCheckoutSubmit() {
   </>
 )}
 
+  </>
+)}
+
 </section>
 
+{hasNailItems && (
 <section className="ab-checkout-section">
   <h2>
     {isFrench ? 'VOS MESURES' : 'YOUR MEASUREMENTS'}
@@ -963,7 +1450,7 @@ async function handleCheckoutSubmit() {
     />
   )}
 </section>
-
+)}
 
 <section className="ab-checkout-section ab-checkout-summary">
   <h2>
@@ -994,6 +1481,7 @@ async function handleCheckoutSubmit() {
     </div>
   ))}
 
+  {needsShippingAddress && (
   <div className="ab-checkout-summary-row">
     <span>{isFrench ? 'Livraison' : 'Shipping'}</span>
     <strong>
@@ -1002,6 +1490,7 @@ async function handleCheckoutSubmit() {
         : `${shippingFee.toFixed(2)} €`}
     </strong>
   </div>
+)}
 
   <div className="ab-checkout-summary-total">
     <span>TOTAL</span>
@@ -1102,7 +1591,13 @@ function CartPage({ goTo, language, cartItems, removeFromCart }) {
         <div>
           <h2>{item.designName || item.name || 'Création personnalisée'}</h2>
           <p>
-            {item.shape || 'Forme à préciser'}
+            {item.type === 'gift-card'
+  ? `${language === 'fr' ? 'Modèle' : 'Design'} ${item.giftCardModel} — ${
+      item.giftCardFormat === 'paper'
+        ? (language === 'fr' ? 'Papier' : 'Printed')
+        : (language === 'fr' ? 'Numérique' : 'Digital')
+    }`
+  : item.shape || 'Forme à préciser'}
           </p>
 
         </div>
@@ -1170,6 +1665,111 @@ function BackButton({ onClick, label = "Retour à l'accueil", icon = 'home' }) {
       {icon === 'home' ? <Home className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" /> : <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />}
       {label}
     </button>
+  );
+}
+
+function ZoomableImage({ src, alt, className = '' }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+
+  function closeImage() {
+    setIsOpen(false);
+    setZoom(1);
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') closeImage();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`block w-full cursor-zoom-in ${
+  className.includes('h-full') ? 'h-full' : 'h-auto'
+}`}
+        onClick={() => setIsOpen(true)}
+        aria-label={alt}
+      >
+        <img src={src} alt={alt} className={className} />
+      </button>
+
+      {isOpen && createPortal(
+        <div
+          className="fixed inset-0 bg-black/95 flex items-center justify-center"
+          style={{ zIndex: 99999 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt}
+          onClick={closeImage}
+        >
+          <div
+            className="absolute inset-0 overflow-auto"
+            onWheel={(e) => {
+              setZoom(z => Math.min(4, Math.max(1, z - e.deltaY * 0.002)));
+            }}
+          >
+            <div
+              style={{
+                width: `${zoom * 100}%`,
+                height: `${zoom * 100}%`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <img
+                src={src}
+                alt={alt}
+                style={{
+                  maxWidth: '90%',
+                  maxHeight: '90%',
+                  objectFit: 'contain',
+                  cursor: zoom === 1 ? 'zoom-in' : 'zoom-out'
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setZoom(z => z === 1 ? 2 : 1);
+                }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close"
+            className="absolute top-5 right-5 text-white bg-black/70 rounded-full p-3"
+            onClick={closeImage}
+          >
+            <X className="w-7 h-7" />
+          </button>
+
+          <div
+            className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-black/80 text-white rounded-full px-6 py-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button type="button" onClick={() => setZoom(z => Math.max(1, z - 0.5))}>
+              −
+            </button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom(z => Math.min(4, z + 0.5))}>
+              +
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
@@ -1535,7 +2135,7 @@ shape,
       <div className="ab-order-product bg-neutral-900 rounded-2xl border border-neutral-800 overflow-hidden mb-8">
         <div className="ab-order-product-inner flex flex-col sm:flex-row gap-5 p-5 lg:p-7">
           <div className="ab-order-image w-full sm:w-40 aspect-square rounded-xl overflow-hidden bg-neutral-800 flex-shrink-0 border border-neutral-800">
-            {design.image ? <img src={design.image} alt={design.name} className="w-full h-full object-cover" /> : <Placeholder label={design.name} className="w-full h-full" />}
+            {design.image ? <ZoomableImage src={design.image} alt={design.name} className="w-full h-full object-cover" /> : <Placeholder label={design.name} className="w-full h-full" />}
           </div>
           <div className="ab-order-summary flex-1">
             <p className="ab-order-kicker text-xs tracking-[0.2em] uppercase text-neutral-500 mb-2">{text.order}</p>
@@ -3244,14 +3844,86 @@ function OrderDetail({ order, onBack, onUpdate, onDelete }) {
 
         <p>
           <strong>Type :</strong>{' '}
-          {item.type === 'custom'
-            ? 'Création personnalisée'
-            : 'Design existant'}
+          {item.type === 'gift-card'
+  ? 'Carte cadeau'
+  : item.type === 'freestyle'
+    ? 'Freestyle'
+    : item.type === 'custom'
+      ? 'Création personnalisée'
+      : 'Design existant'}
         </p>
 
-        <p>
-          <strong>Forme :</strong> {item.shape || 'Non précisée'}
-        </p>
+        {item.type !== 'gift-card' && (
+  <p>
+    <strong>Forme :</strong> {item.shape || 'Non précisée'}
+  </p>
+)}
+
+{item.type === 'gift-card' && (
+  <>
+    <p>
+      <strong>Modèle :</strong> {item.giftCardModel}
+    </p>
+
+    <p>
+      <strong>Format :</strong>{' '}
+      {item.giftCardFormat === 'paper'
+        ? 'Papier — envoi postal inclus'
+        : 'Numérique'}
+    </p>
+
+    <p>
+      <strong>Montant de la carte :</strong>{' '}
+      {Number(item.giftCardAmount).toFixed(2)} €
+    </p>
+
+    <p>
+      <strong>De la part de :</strong>{' '}
+      {item.giftCardSender}
+    </p>
+
+    <p>
+      <strong>Pour :</strong>{' '}
+      {item.giftCardReceiver}
+    </p>
+
+    {item.giftCardFormat === 'paper' && item.modifications && (
+      <p className="whitespace-pre-wrap">
+        <strong>Modifications souhaitées :</strong>{' '}
+        {item.modifications}
+      </p>
+    )}
+
+    <p>
+      <strong>Prix total de la carte :</strong>{' '}
+      {Number(item.designPrice).toFixed(2)} €
+    </p>
+  </>
+)}
+
+{item.type === 'freestyle' && (
+  <>
+    <p>
+      <strong>Budget :</strong>{' '}
+      {Number(item.freestyleBudget ?? item.designPrice ?? 0).toFixed(2)} €
+    </p>
+
+    <p className="whitespace-pre-wrap">
+      <strong>Couleurs souhaitées :</strong>{' '}
+      {item.freestyleColors || '-'}
+    </p>
+
+    <p className="whitespace-pre-wrap">
+      <strong>Indications supplémentaires :</strong>{' '}
+      {item.freestylePreferences || 'Aucune'}
+    </p>
+
+    <p>
+      <strong>Concept Freestyle accepté :</strong>{' '}
+      {item.freestyleAccepted ? 'Oui' : 'Non'}
+    </p>
+  </>
+)}
 
         {item.type === 'design' && (
           <>
