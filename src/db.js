@@ -1,25 +1,81 @@
 import { supabase } from './supabase'
+import { uploadCatalogImage } from './pages/CatalogImages'
 
 const ORDER_PHOTOS_BUCKET = 'order-photos'
 
 // === SETTINGS (hero, gallery, designs) ===
+// === SETTINGS (hero, gallery, designs) ===
+const catalogKeys = new Set(['gallery', 'designs'])
+const catalogVersions = new Map()
+
 export async function getSetting(key) {
+  const isCatalog = catalogKeys.has(key)
+  if (isCatalog) catalogVersions.delete(key)
+
   const { data, error } = await supabase
     .from('site_settings')
-    .select('value')
+    .select('value, updated_at')
     .eq('key', key)
     .maybeSingle()
 
-  if (error) console.error('getSetting error:', error)
+  if (error) throw error
+  if (isCatalog && data) {
+    catalogVersions.set(key, data.updated_at)
+  }
   return data?.value ?? null
 }
 
 export async function setSetting(key, value) {
-  const { error } = await supabase
-    .from('site_settings')
-    .upsert({ key, value, updated_at: new Date().toISOString() })
+  if (!catalogKeys.has(key)) {
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert({ key, value, updated_at: new Date().toISOString() })
 
-  if (error) console.error('setSetting error:', error)
+    if (error) throw error
+    return value
+  }
+
+  if (!catalogVersions.has(key)) {
+    throw new Error('Catalogue non chargé. Actualise la page avant de réessayer.')
+  }
+
+  const previousVersion = catalogVersions.get(key)
+  const savedValue = []
+
+  for (const item of value) {
+    if (key === 'gallery') {
+      savedValue.push(await uploadCatalogImage(item, 'gallery'))
+    } else {
+      savedValue.push({
+        ...item,
+        image: await uploadCatalogImage(item.image, 'designs')
+      })
+    }
+  }
+
+  let request = supabase
+    .from('site_settings')
+    .update({
+      value: savedValue,
+      updated_at: new Date().toISOString()
+    })
+    .eq('key', key)
+
+  request = previousVersion == null
+    ? request.is('updated_at', null)
+    : request.eq('updated_at', previousVersion)
+
+  const { data, error } = await request
+    .select('updated_at')
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) {
+    throw new Error('Le catalogue a été modifié ailleurs. Actualise la page avant de réessayer.')
+  }
+
+  catalogVersions.set(key, data.updated_at)
+  return savedValue
 }
 
 // === ORDER PHOTOS ===

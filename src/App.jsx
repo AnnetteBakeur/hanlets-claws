@@ -1987,7 +1987,13 @@ const sorted = [...filteredDesigns].sort((a, b) => {
   onClick={() => goTo('order', d)}
 >
               <div className="aspect-[4/5] rounded-xl overflow-hidden bg-neutral-900 mb-3 lg:mb-4 border border-neutral-800 group-hover:border-neutral-600 transition-colors">
-                {d.image ? <img src={d.image} alt={d.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" /> : <Placeholder label={d.name} className="w-full h-full" />}
+                {d.image ? <img
+  src={d.image}
+  alt={d.name}
+  loading="lazy"
+  decoding="async"
+  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+/> : <Placeholder label={d.name} className="w-full h-full" />}
               </div>
               <h3 className="font-serif text-lg lg:text-xl text-neutral-50 mb-1" style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{d.name}</h3>
               <p className="text-neutral-500 text-xs lg:text-sm mb-2 line-clamp-1">{d.desc}</p>
@@ -4237,15 +4243,46 @@ function DetailRow({ label, children }) {
 }
 
 function GalleryManager({ gallery, setGallery }) {
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+
   async function handleUpload(e) {
-    const files = Array.from(e.target.files);
-    const compressed = await Promise.all(files.map(f => compressImage(f, 900, 0.7)));
-    const updated = [...gallery, ...compressed];
-    await db.setSetting('gallery', updated); setGallery(updated);
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || busy.current) return;
+
+    busy.current = true;
+    setSaving(true);
+    try {
+      const compressed = await Promise.all(
+        files.map(f => compressImage(f, 900, 0.7))
+      );
+      const saved = await db.setSetting(
+        'gallery',
+        [...gallery, ...compressed]
+      );
+      setGallery(saved);
+    } catch (error) {
+      alert('Impossible d’enregistrer la galerie : ' + error.message);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
+
   async function handleRemove(i) {
-    const updated = gallery.filter((_, idx) => idx !== i);
-    await db.setSetting('gallery', updated); setGallery(updated);
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      const updated = gallery.filter((_, idx) => idx !== i);
+      setGallery(await db.setSetting('gallery', updated));
+    } catch (error) {
+      alert('Impossible de modifier la galerie : ' + error.message);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
   return (
     <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-6 lg:p-8">
@@ -4259,8 +4296,10 @@ function GalleryManager({ gallery, setGallery }) {
           </div>
         ))}
         <label className="aspect-square rounded-lg border-2 border-dashed border-neutral-700 hover:border-neutral-400 flex flex-col items-center justify-center cursor-pointer transition-colors">
-          <Plus className="w-6 h-6 text-neutral-500 mb-1" /><span className="text-xs text-neutral-400">Ajouter</span>
-          <input type="file" accept="image/*" multiple onChange={handleUpload} className="hidden" />
+          <Plus className="w-6 h-6 text-neutral-500 mb-1" /><span className="text-xs text-neutral-400">
+  {saving ? 'Enregistrement…' : 'Ajouter'}
+</span>
+          <input type="file" accept="image/*" multiple disabled={saving} onChange={handleUpload} className="hidden" />
         </label>
       </div>
       <p className="text-neutral-500 text-xs">{gallery.length} photo{gallery.length > 1 ? 's' : ''}</p>
@@ -4270,18 +4309,56 @@ function GalleryManager({ gallery, setGallery }) {
 
 function DesignsManager({ designs, setDesigns }) {
   const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+
   async function save(d) {
-    let updated;
-    if (d.id && designs.find(x => x.id === d.id)) updated = designs.map(x => x.id === d.id ? d : x);
-    else updated = [...designs, { ...d, id: uid() }];
-    await db.setSetting('designs', updated); setDesigns(updated); setEditing(null);
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      let updated;
+      if (d.id && designs.find(x => x.id === d.id)) {
+        updated = designs.map(x => x.id === d.id ? d : x);
+      } else {
+        updated = [...designs, { ...d, id: uid() }];
+      }
+
+      setDesigns(await db.setSetting('designs', updated));
+      setEditing(null);
+    } catch (error) {
+      alert('Impossible d’enregistrer le design : ' + error.message);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
+
   async function remove(id) {
-    if (!confirm('Supprimer ce design ?')) return;
-    const updated = designs.filter(d => d.id !== id);
-    await db.setSetting('designs', updated); setDesigns(updated);
+    if (busy.current || !confirm('Supprimer ce design ?')) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      const updated = designs.filter(d => d.id !== id);
+      setDesigns(await db.setSetting('designs', updated));
+    } catch (error) {
+      alert('Impossible de supprimer le design : ' + error.message);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
-  if (editing) return <DesignEditor design={editing} onSave={save} onCancel={() => setEditing(null)} />;
+
+  if (editing) return (
+    <DesignEditor
+      design={editing}
+      onSave={save}
+      saving={saving}
+      onCancel={() => {
+        if (!busy.current) setEditing(null);
+      }}
+    />
+  );
   return (
     <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-6 lg:p-8">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
@@ -4316,7 +4393,7 @@ function DesignsManager({ designs, setDesigns }) {
   );
 }
 
-function DesignEditor({ design, onSave, onCancel }) {
+function DesignEditor({ design, onSave, onCancel, saving }) {
   const [d, setD] = useState({
   ...design,
   price: design.price || '',
@@ -4369,7 +4446,13 @@ function DesignEditor({ design, onSave, onCancel }) {
 </div>
         <div><label className="text-xs tracking-widest uppercase text-neutral-500 block mb-1.5">Description courte</label><textarea value={d.desc} onChange={e => setD({ ...d, desc: e.target.value })} rows={2} className="w-full px-4 py-2.5 bg-neutral-950 border border-neutral-800 rounded-lg focus:outline-none focus:border-neutral-500 resize-none text-neutral-100" /></div>
         <div className="flex gap-2 pt-3">
-          <button onClick={submit} className="px-5 py-2.5 bg-neutral-50 text-neutral-950 rounded-full text-sm hover:bg-white font-medium">Enregistrer</button>
+          <button
+  onClick={submit}
+  disabled={saving}
+  className="px-5 py-2.5 bg-neutral-50 text-neutral-950 rounded-full text-sm hover:bg-white font-medium disabled:opacity-50"
+>
+  {saving ? 'Enregistrement…' : 'Enregistrer'}
+</button>
           <button onClick={onCancel} className="px-5 py-2.5 border border-neutral-700 rounded-full text-sm hover:border-neutral-400 text-neutral-200">Annuler</button>
         </div>
       </div>

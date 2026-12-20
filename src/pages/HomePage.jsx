@@ -177,7 +177,12 @@ export default function HomePage({
 
                 <div className="ab2-design-image">
                   {design.image ? (
-                    <img src={design.image} alt={design.name} />
+                    <img
+  src={design.image}
+  alt={design.name}
+  loading="lazy"
+  decoding="async"
+/>
                   ) : (
                     <Placeholder label={design.name || 'DESIGN'} />
                   )}
@@ -234,8 +239,10 @@ export default function HomePage({
                 }`}
               >
                 <img
-                  src={image}
-                  alt={`Création Annette Bakeur ${index + 1}`}
+                 src={image}
+alt={`Création Annette Bakeur ${index + 1}`}
+loading="lazy"
+decoding="async"
                 />
 
                 <figcaption>
