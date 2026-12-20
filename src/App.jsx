@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Sparkles, Upload, X, Plus, Lock, Camera, Trash2, ArrowLeft, ArrowRight, Check, ImagePlus, Send, Package, LogOut, Edit3, Menu, ChevronRight, Search, Download, Home, Settings, Eye, EyeOff, ShoppingBag } from 'lucide-react';
 import * as db from './db';
 import HomePage from './pages/HomePage';
+import ApplicationRemovalPage from './pages/ApplicationRemovalPage';
+import ProductionDelaySettings, { readProductionDelay, formatProductionDelay, orderContainsNails } from './pages/ProductionDelaySettings';
 import './App.css';
 // ===== CONFIG (à personnaliser) =====
 const BRAND = "Annettebakeur";
@@ -192,11 +194,31 @@ const deliveryCountry = needsShippingAddress
   };
 }
 
+function getLinkedPage() {
+  const params = new URLSearchParams(window.location.search);
+
+  return params.get('page') === 'application-removal'
+    ? 'application-removal'
+    : 'home';
+}
+
+function getLinkedLanguage() {
+  const params = new URLSearchParams(window.location.search);
+  const lang = params.get('lang');
+
+  return params.get('page') === 'application-removal'
+    && (lang === 'fr' || lang === 'en')
+    ? lang
+    : null;
+}
+
 // ===== APP =====
 export default function App() {
-  const [page, setPage] = useState('home');
+  const [page, setPage] = useState(getLinkedPage);
   const [language, setLanguage] = useState(() => {
-  return localStorage.getItem('annette-language') || 'fr';
+  return getLinkedLanguage()
+  || localStorage.getItem('annette-language')
+  || 'fr';
 });
   const [selectedDesign, setSelectedDesign] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -300,7 +322,7 @@ useEffect(() => {
 useEffect(() => {
   // On enregistre l'écran initial dans l'historique
   window.history.replaceState(
-    { page: 'home', design: null },
+    { page: getLinkedPage(), design: null },
     '',
     window.location.href
   );
@@ -407,7 +429,23 @@ useEffect(() => {
 
 
   async function saveOrder(order) {
-    const o = { ...order, id: uid(), createdAt: Date.now(), status: 'new' };
+    let productionDelay = null;
+
+if (orderContainsNails(order)) {
+  try {
+    productionDelay = await readProductionDelay();
+  } catch (error) {
+    console.warn('Production delay unavailable:', error);
+  }
+}
+
+const o = {
+  ...order,
+  productionDelay,
+  id: uid(),
+  createdAt: Date.now(),
+  status: 'new'
+};
 
     const result = await db.createOrder(o);
 
@@ -459,11 +497,21 @@ function removeFromCart(cartId) {
   setMenuOpen(false);
   setConfirmation(null);
 
-  window.history.pushState(
-    { page: p, design: d },
-    '',
-    window.location.href
-  );
+  const nextUrl = new URL(window.location.href);
+
+if (p === 'application-removal') {
+  nextUrl.searchParams.set('page', 'application-removal');
+  nextUrl.searchParams.set('lang', language);
+} else if (nextUrl.searchParams.get('page') === 'application-removal') {
+  nextUrl.searchParams.delete('page');
+  nextUrl.searchParams.delete('lang');
+}
+
+window.history.pushState(
+  { page: p, design: d },
+  '',
+  nextUrl.href
+);
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -526,6 +574,10 @@ className={`site-shell min-h-screen text-neutral-100 ${
           {page === 'order' && <OrderForm design={selectedDesign} saveOrder={saveOrder} goTo={goTo} language={language} 
 addToCart={addToCart}
 />}
+
+{page === 'application-removal' && (
+  <ApplicationRemovalPage language={language} />
+)}
 
 {page === 'gift-card' && (
   <GiftCardPage
@@ -598,14 +650,16 @@ function Header({
         { id: 'designs', label: 'DESIGNS' },
         { id: 'custom', label: 'PERSONNALISÉS' },
         { id: 'gift-card', label: 'CARTE CADEAU' },
-        { id: 'freestyle', label: 'FREESTYLE' }
+        { id: 'freestyle', label: 'FREESTYLE' },
+{ id: 'application-removal', label: 'POSE & DÉPOSE' }
       ]
     : [
         { id: 'home', label: 'THE BAKEURY' },
         { id: 'designs', label: 'DESIGNS' },
         { id: 'custom', label: 'CUSTOM' },
         { id: 'gift-card', label: 'GIFT CARD' },
-        { id: 'freestyle', label: 'FREESTYLE' }
+        { id: 'freestyle', label: 'FREESTYLE' },
+{ id: 'application-removal', label: 'APPLICATION & REMOVAL' }
       ];
 
   const navigate = (id) => {
@@ -704,6 +758,7 @@ function GiftCardPage({ goTo, language, addToCart }) {
 
   const [model, setModel] = useState(1);
   const [format, setFormat] = useState('digital');
+  const [englishVersion, setEnglishVersion] = useState(language === 'en');
   const [amount, setAmount] = useState('25');
   const [sender, setSender] = useState('');
   const [receiver, setReceiver] = useState('');
@@ -729,11 +784,16 @@ function addGiftCardToCart() {
 
   addToCart({
     type: 'gift-card',
-    designName: fr ? 'Carte cadeau' : 'Gift card',
+    designName: `${fr ? 'Carte cadeau' : 'Gift card'} — ${
+  englishVersion
+    ? (fr ? 'Anglais' : 'English')
+    : (fr ? 'Français' : 'French')
+}`,
     designPrice: total,
     image: `/images/gift-card-${model}.jpg`,
     giftCardModel: model,
     giftCardFormat: format,
+    giftCardLanguage: englishVersion ? 'en' : 'fr',
     giftCardAmount: value,
     giftCardSender: sender.trim(),
     giftCardReceiver: receiver.trim(),
@@ -852,6 +912,21 @@ function addGiftCardToCart() {
               </button>
 
             </div>
+
+<label className="flex items-center gap-3 cursor-pointer">
+  <input
+    type="checkbox"
+    checked={englishVersion}
+    onChange={(e) => setEnglishVersion(e.target.checked)}
+    className="w-4 h-4 shrink-0"
+    style={{
+      accentColor: '#c51f1f',
+      appearance: 'auto',
+      WebkitAppearance: 'checkbox'
+    }}
+  />
+  <span>English version</span>
+</label>
 
             <label className="block space-y-2">
               <span>{fr ? 'Montant souhaité (€)' : 'Gift card value (€)'}</span>
@@ -2980,6 +3055,23 @@ function ConfirmationScreen({
   {text.payment}
 </p>
 
+{orderContainsNails(order) &&
+  formatProductionDelay(order.productionDelay, language) && (
+    <p>
+      <strong>
+        {language === 'fr'
+          ? 'Délai de confection estimé : '
+          : 'Estimated production time: '}
+
+        {formatProductionDelay(order.productionDelay, language)}
+      </strong>
+      {' '}
+      {language === 'fr'
+        ? 'à partir de la commande, hors livraison.'
+        : 'from the order date, excluding shipping.'}
+    </p>
+)}
+
           </div>
 
           <div className="ab-confirmation-number">
@@ -2991,6 +3083,40 @@ function ConfirmationScreen({
         <p className="ab-confirmation-note">
           {text.keepNumber}
         </p>
+
+{(order.type === 'cart'
+  ? (order.items || []).some(item => item.type !== 'gift-card')
+  : order.type !== 'gift-card') && (
+
+  <section className="ab-confirmation-guide">
+
+    <div>
+      <h2>
+        {language === 'fr'
+          ? 'Préparez l’arrivée de vos press-on nails'
+          : 'Get ready for your press-on nails'}
+      </h2>
+
+      <p>
+        {language === 'fr'
+          ? 'Retrouvez les autocollants adhésifs que je recommande sur la page Pose & dépose.'
+          : 'Find my recommended adhesive gel tabs on the Application & Removal page.'}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={() => goTo('application-removal')}
+    >
+      {language === 'fr'
+        ? 'POSE & DÉPOSE'
+        : 'APPLICATION & REMOVAL'}
+
+      <ArrowRight size={17} />
+    </button>
+
+  </section>
+)}
 
         <div className="ab-confirmation-actions">
           <button
@@ -3574,6 +3700,7 @@ function SettingsPanel({ user }) {
 
   return (
     <div className="max-w-2xl space-y-5">
+      <ProductionDelaySettings />
       <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-6 lg:p-8">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center">
